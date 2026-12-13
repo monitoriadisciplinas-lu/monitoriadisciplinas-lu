@@ -76,10 +76,112 @@ O desenvolvedor diz: *“Apliquei DIP, porque criei a interface `Exportador`.”
  
 ---
  
-### Questão 3 - [título]
-**Tópico:** [ ] · **Autor:** [ ]
- 
-<!-- enunciado -->
- 
+### Questão 3 - Aviso de média por e-mail e WhatsApp
+**Tópicos:** Injeção × inversão de dependência, cuidados no uso de DIP e testes com *fake* · **Autor:** João Victor
+
+**Nível:** intermediário
+
+<details>
+<summary><b>O que estudar antes de resolver</b></summary>
+
+Seções do [material de apoio](DIP_Material_de_apoio.pdf):
+
+- **DIP × Injeção de Dependência × Inversão de Controle:** o que cada um responde.
+- **Estabilidade: de quem uma classe deve depender?** A quem a abstração deve servir.
+- **Cuidados (o que costuma confundir):** releia os quatro e procure qual aparece no código.
+- **Exemplo 1 (`PedidoService`):** como montar o Composition Root e um *fake*.
+
+**Dica:** leia os métodos da interface e pergunte se eles fariam sentido para uma tecnologia diferente.
+
+</details>
+
+O sistema acadêmico avisa por e-mail os alunos que ficaram com média abaixo de 7,0. O código atual é este:
+
+```java
+public class Aluno {
+    private final String nome;
+    private final String email;
+    private final String telefone;
+    private final List<Double> notas;
+
+    public Aluno(String nome, String email, String telefone, List<Double> notas) {
+        this.nome = nome;
+        this.email = email;
+        this.telefone = telefone;
+        this.notas = notas;
+    }
+
+    public String getNome() { return nome; }
+    public String getEmail() { return email; }
+    public String getTelefone() { return telefone; }
+    public List<Double> getNotas() { return notas; }
+}
+
+public interface ClienteSmtp {
+    void conectar(String servidor, int porta);
+    void enviarMime(String cabecalhos, String corpo);
+    void desconectar();
+}
+
+public class ClienteGmail implements ClienteSmtp {
+    @Override
+    public void conectar(String servidor, int porta) {
+        // abre a conexão SMTP...
+    }
+
+    @Override
+    public void enviarMime(String cabecalhos, String corpo) {
+        // envia o e-mail...
+    }
+
+    @Override
+    public void desconectar() {
+        // fecha a conexão...
+    }
+}
+
+public class CalculadoraDeMedia {
+    public double calcular(List<Double> notas) {
+        double soma = 0;
+        for (double nota : notas) {
+            soma += nota;
+        }
+        return soma / notas.size();
+    }
+}
+
+public class AvisoDeMedia {
+    private final ClienteSmtp smtp;
+    private final CalculadoraDeMedia calculadora;
+
+    public AvisoDeMedia(ClienteSmtp smtp, CalculadoraDeMedia calculadora) {
+        this.smtp = smtp;
+        this.calculadora = calculadora;
+    }
+
+    public void avisar(Aluno aluno) {
+        double media = calculadora.calcular(aluno.getNotas());
+        if (media < 7.0) {
+            smtp.conectar("smtp.gmail.com", 587);
+            smtp.enviarMime(
+                "To: " + aluno.getEmail() + "\r\nSubject: Sua média",
+                "Olá, " + aluno.getNome() + ". Sua média foi " + media);
+            smtp.desconectar();
+        }
+    }
+}
+```
+
+O autor do código diz: *“Está tudo certo com o DIP: a classe depende de uma interface e recebe tudo pelo construtor.”*
+
+Agora a coordenação quer que o aviso possa ser enviado por **WhatsApp**.
+
+**Responda:**
+1. Há **injeção** de dependência nesse código? Há **inversão** de dependência? Justifique a diferença.
+2. Imagine uma classe `ClienteWhatsApp implements ClienteSmtp`. O que ela faria com `conectar`, `desconectar` e com os parâmetros de `enviarMime`? Qual dos cuidados no uso de DIP isso revela?
+3. Um colega sugere criar também a interface `ICalculadoraDeMedia`, “para seguir o DIP à risca”. Você concorda? Em que situação essa interface passaria a fazer sentido?
+4. Refatore o código para que `AvisoDeMedia` funcione com e-mail ou WhatsApp sem precisar ser editada, e escreva o Composition Root.
+5. Escreva um *fake* e use-o para mostrar, sem acessar a rede, que um aluno com média 5,0 é avisado e um com média 8,0 não é.
+
 ---
  

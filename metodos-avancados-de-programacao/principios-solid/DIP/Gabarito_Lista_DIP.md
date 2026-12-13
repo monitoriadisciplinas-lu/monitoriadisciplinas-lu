@@ -98,9 +98,105 @@ public class Main {
 
 ---
 
-### Questão 3 - [título]
-**Autor:** [ ]
+### Questão 3 - Aviso de média por e-mail e WhatsApp
+**Autor:** João Victor
 
-<!-- resposta -->
+**1.** Há injeção, mas não há inversão. A dependência é **injetada**, porque `AvisoDeMedia` a recebe pelo construtor em vez de dar `new`. Só que injeção é a técnica de *como* o objeto chega; o DIP trata de *quem* se depende. `ClienteSmtp` é uma interface que descreve o funcionamento do protocolo de e-mail (servidor, porta, cabeçalhos), e não o que o aviso precisa. A regra de negócio continua presa a um detalhe: ela sabe que o aviso vai por SMTP, pelo servidor do Gmail e na porta 587.
+
+**2.** O `ClienteWhatsApp` teria de:
+- deixar `conectar` e `desconectar` vazios (ou lançar exceção), ignorando o servidor e a porta;
+- em `enviarMime`, ler o texto dos cabeçalhos para descobrir quem é o aluno. Mas ali só há o e-mail, e o WhatsApp precisa do **telefone**, que nunca chega.
+
+Ou seja, não dá para implementar sem gambiarra e sem alterar `AvisoDeMedia`. É o cuidado 3, **abstração subordinada ao baixo nível**: a interface foi desenhada a partir da tecnologia. Ter a palavra `interface` no código não garante o DIP.
+
+**3.** Não. É o cuidado 1, **abstração excessiva**. `CalculadoraDeMedia` é regra de negócio estável: não acessa banco nem rede, só tem uma implementação e pode ser usada de verdade nos testes. A interface passaria a fazer sentido se surgissem formas diferentes de calcular a média (por exemplo, aritmética em uma disciplina e ponderada em outra).
+
+**4.** Uma solução (`Aluno` e `CalculadoraDeMedia` não mudam):
+
+```java
+// abstração: descreve o que o negócio precisa (avisar um aluno)
+public interface Notificador {
+    void notificar(Aluno aluno, String mensagem);
+}
+
+// detalhes: cada um sabe qual contato usar e como enviar
+public class NotificadorEmail implements Notificador {
+    private final String servidor;
+    private final int porta;
+
+    public NotificadorEmail(String servidor, int porta) {
+        this.servidor = servidor;
+        this.porta = porta;
+    }
+
+    @Override
+    public void notificar(Aluno aluno, String mensagem) {
+        // conecta em servidor:porta, envia para aluno.getEmail() e desconecta...
+    }
+}
+
+public class NotificadorWhatsApp implements Notificador {
+    @Override
+    public void notificar(Aluno aluno, String mensagem) {
+        // envia para aluno.getTelefone() pela API do WhatsApp...
+    }
+}
+
+// alto nível: não sabe por onde o aviso vai
+public class AvisoDeMedia {
+    private final Notificador notificador;
+    private final CalculadoraDeMedia calculadora;
+
+    public AvisoDeMedia(Notificador notificador, CalculadoraDeMedia calculadora) {
+        this.notificador = notificador;
+        this.calculadora = calculadora;
+    }
+
+    public void avisar(Aluno aluno) {
+        double media = calculadora.calcular(aluno.getNotas());
+        if (media < 7.0) {
+            notificador.notificar(aluno,
+                "Olá, " + aluno.getNome() + ". Sua média foi " + media);
+        }
+    }
+}
+
+// Composition Root: único lugar que escolhe a implementação
+public class Main {
+    public static void main(String[] args) {
+        AvisoDeMedia aviso = new AvisoDeMedia(
+            new NotificadorEmail("smtp.gmail.com", 587), // ou new NotificadorWhatsApp()
+            new CalculadoraDeMedia()
+        );
+        aviso.avisar(new Aluno("Ana", "ana@exemplo.com", "83 90000-0000",
+            List.of(4.0, 6.0)));
+    }
+}
+```
+
+**5.** O *fake* só anota quem foi avisado:
+
+```java
+public class NotificadorFake implements Notificador {
+    final List<String> avisados = new ArrayList<>();
+
+    @Override
+    public void notificar(Aluno aluno, String mensagem) {
+        avisados.add(aluno.getNome());
+    }
+}
+
+public class TesteAvisoDeMedia {
+    public static void main(String[] args) {
+        NotificadorFake fake = new NotificadorFake();
+        AvisoDeMedia aviso = new AvisoDeMedia(fake, new CalculadoraDeMedia());
+
+        aviso.avisar(new Aluno("Bia", "bia@exemplo.com", "", List.of(5.0, 5.0)));
+        aviso.avisar(new Aluno("Caio", "caio@exemplo.com", "", List.of(8.0, 8.0)));
+
+        System.out.println(fake.avisados); // [Bia]
+    }
+}
+```
 
 ---
