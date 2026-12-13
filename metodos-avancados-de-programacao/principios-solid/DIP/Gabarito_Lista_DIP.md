@@ -91,10 +91,81 @@ public class Main {
 
 ---
 
-### Questão 2 - [título]
-**Autor:** [ ]
+### Questão 2 - Sistema de empréstimos de uma biblioteca
+**Autor:** Luíz Inacio
 
-<!-- resposta -->
+**1.** O módulo `negocio` deveria ser mais estável, pois contém as regras de negócio. Já o módulo `infraestrutura` está mais sujeito a mudanças, como a troca do mecanismo de armazenamento.
+
+**2.** Não. Apesar de utilizar uma interface e receber a dependência pelo construtor, `EmprestimoService` ainda depende do módulo de infraestrutura, como mostra a importação:
+
+```java
+import infraestrutura.RepositorioEmprestimos;
+```
+
+A interface deveria pertencer ao módulo de negócio, pois representa uma necessidade dele.
+
+**3.** A direção atual das dependências é:
+
+```text
+negocio --> infraestrutura
+```
+
+Uma solução é mover a interface `RepositorioEmprestimos` para o pacote `negocio`.
+
+```text
+src/
+├── negocio/
+│   ├── EmprestimoService.java
+│   └── RepositorioEmprestimos.java
+│
+└── infraestrutura/
+    └── RepositorioEmMemoria.java
+```
+
+Em `RepositorioEmprestimos`, alterar o pacote:
+
+```java
+package negocio;
+
+public interface RepositorioEmprestimos {
+    boolean possuiEmprestimoAtivo(String codigoLivro);
+    void registrar(String matricula, String codigoLivro);
+}
+```
+
+Em `RepositorioEmMemoria`, adicionar a importação:
+
+```java
+import negocio.RepositorioEmprestimos;
+```
+
+Em `EmprestimoService`, remover a importação:
+
+```java
+import infraestrutura.RepositorioEmprestimos;
+```
+
+O restante do código permanece igual. A direção das dependências passa a ser:
+
+```text
+infraestrutura --> negocio
+```
+
+**4.** Sim. O `EmprestimoService` continua chamando os métodos da implementação concreta por meio da interface.
+
+```text
+Dependência do código-fonte:
+infraestrutura --> negocio
+
+Fluxo de execução:
+negocio --> infraestrutura
+```
+
+O DIP inverte a direção das dependências do código-fonte, não necessariamente o fluxo de execução.
+
+**5.** Basta criar uma classe `RepositorioBancoDeDados` no módulo `infraestrutura`, implementar a interface `RepositorioEmprestimos` e alterar o Composition Root para utilizar a nova implementação.
+
+O módulo `negocio` e a regra de empréstimo permanecem iguais, desde que a nova implementação respeite o contrato da interface.
 
 ---
 
