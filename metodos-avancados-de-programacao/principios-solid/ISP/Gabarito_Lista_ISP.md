@@ -15,10 +15,62 @@
 
 ---
 
-### Questão 2 - [título]
-**Autor:** [ ]
+### Questão 2 - Só quero consultar o estoque!
+**Autor:** Luiz Inácio
 
-<!-- resposta -->
+**1.** A saída do programa será:
+
+```text
+true
+false
+```
+
+Mesmo funcionando corretamente, o código viola o **ISP**, pois a classe `VerificadorDeEstoque` depende dos métodos `registrarEntrada` e `registrarSaida`, mesmo utilizando apenas `consultarQuantidade`.
+
+**2.** Porque, ao implementar a interface `Estoque`, a classe `EstoqueFake` é obrigada a implementar todos os seus métodos, mesmo que apenas um deles seja necessário para o teste.
+
+**3.** Sim. A classe `EstoqueFake` teria que atualizar a assinatura do método `registrarEntrada` para continuar compilando. Isso mostra que o acoplamento desnecessário faz com que mudanças em uma operação afetem classes que nem sequer a utilizam.
+
+**4.** Uma solução é separar as operações de consulta das operações de movimentação do estoque:
+
+```java
+public interface ConsultaEstoque {
+    int consultarQuantidade(String produto);
+}
+
+public interface MovimentacaoEstoque {
+    void registrarEntrada(String produto, int quantidade);
+    void registrarSaida(String produto, int quantidade);
+}
+
+public class VerificadorDeEstoque {
+    private final ConsultaEstoque estoque;
+
+    public VerificadorDeEstoque(ConsultaEstoque estoque) {
+        this.estoque = estoque;
+    }
+
+    public boolean podeAtender(String produto, int quantidade) {
+        return estoque.consultarQuantidade(produto) >= quantidade;
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        VerificadorDeEstoque verificador =
+            new VerificadorDeEstoque(produto -> 10);
+
+        System.out.println(verificador.podeAtender("Teclado", 5));
+        System.out.println(verificador.podeAtender("Teclado", 15));
+    }
+}
+```
+
+Como `ConsultaEstoque` possui apenas um método abstrato, podemos utilizar uma expressão lambda no teste, eliminando a necessidade da classe `EstoqueFake`. O estoque real pode implementar as duas interfaces, mantendo todas as suas funcionalidades.
+
+**5.** Não. O **SRP** está relacionado aos motivos que uma classe tem para mudar, enquanto o **ISP** está relacionado às operações das quais um cliente depende.
+
+A classe `VerificadorDeEstoque` possui uma única responsabilidade, mas depende de métodos que não utiliza. Portanto, nesse exemplo, ela respeita o SRP, mas viola o ISP.
 
 ---
 
