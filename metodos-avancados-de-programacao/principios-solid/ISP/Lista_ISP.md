@@ -10,11 +10,115 @@
 
 ---
 
-### Questão 1 - [título]
-**Tópico:** [ ] · **Autor:** [ ]
-
-<!-- enunciado -->
-
+### Questão 1 - Delivery de interfaces
+**Tópicos:** Análise por cliente, segurança, evolução de interfaces publicadas, combinação de papéis e coesão · **Autor:** Allan Guilherme
+ 
+**Nível:** intermediário
+ 
+<details>
+<summary><b>O que estudar antes de resolver</b></summary>
+ 
+Seções do [material de apoio](ISP_Material_de_apoio.pdf):
+ 
+- **Exemplo 3 (o problema também é do cliente):** inclusive a interface que **estende** outra (`RepositorioDeAlunos extends ConsultaDeAlunos`).
+- **Cuidados (o que costuma confundir):** principalmente o de dividir pensando só em quem implementa.
+- **Benefícios da aplicação do ISP:** releia o último item.
+ 
+**Dica:** monte uma tabela com uma linha por classe que recebe um `Pedido` e marque quais métodos cada uma realmente chama.
+ 
+</details>
+ 
+Um aplicativo de delivery representa os pedidos com uma única interface, usada por várias partes do sistema:
+ 
+```java
+public interface Pedido {
+    String getCodigo();
+    String getStatus();
+    void marcarComoPronto();
+    void confirmarEntrega(String foto);
+    void cancelar(String motivo);
+    double calcularRepasse(double taxa);
+}
+ 
+public class PedidoDelivery implements Pedido {
+    private final String codigo;
+    private final double valor;
+    private String status = "EM PREPARO";
+ 
+    public PedidoDelivery(String codigo, double valor) {
+        this.codigo = codigo;
+        this.valor = valor;
+    }
+ 
+    public String getCodigo() { return codigo; }
+    public String getStatus() { return status; }
+    public void marcarComoPronto() { status = "PRONTO"; }
+    public void confirmarEntrega(String foto) { status = "ENTREGUE"; }
+    public void cancelar(String motivo) { status = "CANCELADO: " + motivo; }
+    public double calcularRepasse(double taxa) { return valor * (1 - taxa); }
+}
+```
+ 
+Estas são as classes do sistema que usam um `Pedido`:
+ 
+```java
+//tela da cozinha do restaurante
+public class PainelDaCozinha {
+    public void finalizarPreparo(Pedido pedido) {
+        pedido.marcarComoPronto();
+        System.out.println("Pedido " + pedido.getCodigo() + " pronto para retirada");
+    }
+}
+ 
+//app instalado no celular dos entregadores (muitos são terceirizados)
+public class AppDoEntregador {
+    public void entregar(Pedido pedido, String foto) {
+        pedido.confirmarEntrega(foto);
+    }
+}
+ 
+//calcula quanto o restaurante recebe depois da taxa do aplicativo
+public class Financeiro {
+    public double repasseDoDia(List<Pedido> pedidos) {
+        double total = 0;
+        for (int i = 0; i < pedidos.size(); i++) {
+            total += pedidos.get(i).calcularRepasse(0.12);
+        }
+        return total;
+    }
+}
+ 
+//atendentes que respondem às reclamações dos clientes
+public class CentralDeAtendimento {
+    public void atenderReclamacao(Pedido pedido) {
+        System.out.println("Pedido " + pedido.getCodigo() + ": " + pedido.getStatus());
+        if (pedido.getStatus().equals("EM PREPARO")) {
+            pedido.cancelar("Cliente desistiu");
+        }
+    }
+}
+ 
+//equipe de suporte, que pode corrigir manualmente qualquer etapa de um pedido
+public class PainelDoSuporte {
+    public void exibir(Pedido pedido) {
+        System.out.println(pedido.getCodigo() + " | " + pedido.getStatus()
+            + " | repasse: " + pedido.calcularRepasse(0.12));
+    }
+    public void forcarPronto(Pedido pedido) { pedido.marcarComoPronto(); }
+    public void forcarEntrega(Pedido pedido) { pedido.confirmarEntrega("sem-foto"); }
+    public void forcarCancelamento(Pedido pedido, String motivo) { pedido.cancelar(motivo); }
+}
+```
+ 
+Além disso, a interface `Pedido` é pública: vários restaurantes parceiros já escreveram integrações que recebem um `Pedido`, e esse código **não pode ser alterado** pela equipe do aplicativo.
+ 
+**Responda:**
+1. Para cada uma das cinco classes acima, quais métodos de `Pedido` ela realmente chama? Quais delas são forçadas a depender de métodos que não usam? Alguma delas **não** tem motivo para “reclamar” do tamanho da interface?
+2. O `AppDoEntregador` roda no celular de entregadores terceirizados. O que ele consegue fazer hoje com um pedido, além de confirmar a entrega? Por que isso é um problema de **design**, e não só uma questão de “confiar em quem programa o app”?
+3. Refatore o código aplicando ISP **sem quebrar** as integrações dos restaurantes parceiros, que continuam recebendo um `Pedido`.
+4. A `CentralDeAtendimento` precisa de métodos de mais de um papel (consultar e cancelar). Que tipo ela deve receber como parâmetro? Depois de criar esse tipo, o que mais precisa ser feito para que um `PedidoDelivery` possa ser passado para ela?
+5. Um colega propõe juntar `marcarComoPronto` e `calcularRepasse` em uma interface `OperacoesInternas`, “porque nenhuma das duas é usada pelo cliente final”. Você concorda?
+ 
 ---
 
 ### Questão 2 - [título]
