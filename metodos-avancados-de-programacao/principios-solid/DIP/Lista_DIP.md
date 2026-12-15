@@ -69,10 +69,107 @@ O desenvolvedor diz: *“Apliquei DIP, porque criei a interface `Exportador`.”
 
 ---
 
-### Questão 2 - [título]
-**Tópico:** [ ] · **Autor:** [ ]
- 
-<!-- enunciado -->
+### Questão 2 - Sistema de empréstimos de uma biblioteca
+**Tópicos:** Estabilidade, acoplamento, direção das dependências e fluxo de execução · **Autor:** Luíz Inacio
+
+**Nível:** intermediário
+
+<details>
+<summary><b>O que estudar antes de resolver</b></summary>
+
+Conteúdos do [material de apoio](DIP_Material_de_apoio.pdf):
+
+- **Estabilidade:** de quem uma classe deve depender?
+- **Classes estáveis, instáveis e acoplamento:** como proteger as regras de negócio de mudanças técnicas.
+- **Princípio da Inversão de Dependência:** direção das dependências entre os módulos.
+- **Dependências do código-fonte e fluxo de execução:** entenda a diferença entre os dois conceitos.
+
+**Dica:** observe não apenas os tipos dos atributos, mas também os pacotes e as importações das classes.
+
+</details>
+
+Uma biblioteca universitária está desenvolvendo um sistema para gerenciar empréstimos de livros. Uma das regras de negócio estabelece que um livro não pode ser emprestado enquanto possuir outro empréstimo ativo.
+
+O desenvolvedor dividiu o sistema em dois módulos: `negocio` e `infraestrutura`, organizados da seguinte forma:
+
+```text
+src/
+├── negocio/
+│   └── EmprestimoService.java
+│
+└── infraestrutura/
+    ├── RepositorioEmprestimos.java
+    └── RepositorioEmMemoria.java
+```
+
+O código atual é este:
+
+```java
+package infraestrutura;
+
+public interface RepositorioEmprestimos {
+    boolean possuiEmprestimoAtivo(String codigoLivro);
+    void registrar(String matricula, String codigoLivro);
+}
+```
+
+```java
+package infraestrutura;
+
+import java.util.HashMap;
+import java.util.Map;
+
+public class RepositorioEmMemoria implements RepositorioEmprestimos {
+
+    private final Map<String, String> emprestimos = new HashMap<>();
+
+    @Override
+    public boolean possuiEmprestimoAtivo(String codigoLivro) {
+        return emprestimos.containsKey(codigoLivro);
+    }
+
+    @Override
+    public void registrar(String matricula, String codigoLivro) {
+        emprestimos.put(codigoLivro, matricula);
+    }
+}
+```
+
+```java
+package negocio;
+
+import infraestrutura.RepositorioEmprestimos;
+
+public class EmprestimoService {
+
+    private final RepositorioEmprestimos repositorio;
+
+    public EmprestimoService(RepositorioEmprestimos repositorio) {
+        this.repositorio = repositorio;
+    }
+
+    public boolean emprestar(String matricula, String codigoLivro) {
+        if (repositorio.possuiEmprestimoAtivo(codigoLivro)) {
+            return false;
+        }
+
+        repositorio.registrar(matricula, codigoLivro);
+        return true;
+    }
+}
+```
+
+O desenvolvedor afirma: *“Como utilizamos uma interface e não dependemos diretamente de uma implementação concreta, o módulo de negócio está completamente independente da infraestrutura.”*
+
+Entretanto, futuramente, a biblioteca pretende substituir o armazenamento em memória por um **banco de dados**.
+
+**Responda:**
+
+1. Considerando as responsabilidades dos módulos `negocio` e `infraestrutura`, qual deles deveria ser mais estável? Justifique considerando os conceitos apresentados em aula.
+2. Você concorda com a afirmação do desenvolvedor? Analise a organização dos módulos e as importações presentes no código.
+3. Represente a direção atual das dependências entre os módulos e reorganize a estrutura do projeto de acordo com o DIP. Indique quais arquivos e importações precisam ser alterados.
+4. Após a reorganização, quando o método `emprestar()` for executado, os métodos da implementação concreta do repositório continuarão sendo chamados? Explique a diferença entre a direção das dependências do código-fonte e o fluxo de execução.
+5. Caso a biblioteca passe a utilizar um banco de dados, quais módulos precisarão ser modificados ou ampliados? A regra de negócio que impede empréstimos duplicados precisará ser alterada? Justifique.
  
 ---
  
