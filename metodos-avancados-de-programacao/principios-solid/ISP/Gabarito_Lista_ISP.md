@@ -8,11 +8,103 @@
 
 ---
 
-### Questão 1 - [título]
-**Autor:** [ ]
-
-<!-- resposta -->
-
+### Questão 1 - Delivery de interfaces
+**Autor:** Allan Guilherme
+ 
+**1.**
+ 
+| Classe | Chama | Depende sem usar |
+|---|---|---|
+| `PainelDaCozinha` | `getCodigo`, `marcarComoPronto` | `getStatus`, `confirmarEntrega`, `cancelar`, `calcularRepasse` |
+| `AppDoEntregador` | `confirmarEntrega` | os outros cinco |
+| `Financeiro` | `calcularRepasse` | os outros cinco |
+| `CentralDeAtendimento` | `getCodigo`, `getStatus`, `cancelar` | `marcarComoPronto`, `confirmarEntrega`, `calcularRepasse` |
+| `PainelDoSuporte` | **todos os seis** | nenhum |
+ 
+Quatro classes são forçadas a depender de métodos que não usam. O `PainelDoSuporte` **não** tem do que reclamar: para ele, a interface completa é exatamente o que precisa. Isso mostra que o ISP é analisado **cliente por cliente**: uma interface grande não é, sozinha, uma violação. O problema está em entregá-la a quem só precisa de uma parte dela.
+ 
+**2.** Além de confirmar a entrega, o app consegue **cancelar o pedido**, **marcar como pronto** e **ver o repasse** do restaurante, porque recebe um `Pedido` completo. É um problema de design porque o próprio tipo do parâmetro dá ao app esses poderes: nada no código impede o uso indevido, por erro ou de propósito. Com interfaces segregadas, quem só entrega recebe só a capacidade de entregar, e qualquer outra chamada vira **erro de compilação**. É o benefício de segurança visto no material: quem só precisa de uma operação não recebe o poder de fazer as outras.
+ 
+**3.** Uma solução é criar uma interface para cada papel e fazer `Pedido` **estender** todas elas. Assim, `Pedido` continua existindo com os mesmos seis métodos, e as integrações dos parceiros (e o `PainelDoSuporte`) continuam funcionando sem nenhuma mudança:
+ 
+```java
+public interface PedidoEmPreparo {
+    String getCodigo();
+    void marcarComoPronto();
+}
+ 
+public interface PedidoParaEntrega {
+    void confirmarEntrega(String foto);
+}
+ 
+public interface PedidoFaturavel {
+    double calcularRepasse(double taxa);
+}
+ 
+public interface PedidoAcompanhavel {
+    String getCodigo();
+    String getStatus();
+}
+ 
+public interface PedidoCancelavel {
+    void cancelar(String motivo);
+}
+ 
+//a interface completa continua existindo, agora como a soma dos papéis
+//(PedidoNoAtendimento junta PedidoAcompanhavel e PedidoCancelavel: ver a resposta 4)
+public interface Pedido extends PedidoEmPreparo, PedidoParaEntrega,
+        PedidoFaturavel, PedidoNoAtendimento { }
+ 
+//PedidoDelivery não muda nada: continua "implements Pedido"
+ 
+//cada cliente pede só o que usa
+public class PainelDaCozinha {
+    public void finalizarPreparo(PedidoEmPreparo pedido) {
+        pedido.marcarComoPronto();
+        System.out.println("Pedido " + pedido.getCodigo() + " pronto para retirada");
+    }
+}
+ 
+public class AppDoEntregador {
+    public void entregar(PedidoParaEntrega pedido, String foto) {
+        pedido.confirmarEntrega(foto);
+    }
+}
+ 
+public class Financeiro {
+    public double repasseDoDia(List<PedidoFaturavel> pedidos) {
+        double total = 0;
+        for (int i = 0; i < pedidos.size(); i++) {
+            total += pedidos.get(i).calcularRepasse(0.12);
+        }
+        return total;
+    }
+}
+ 
+//PainelDoSuporte continua recebendo Pedido: ele usa tudo
+```
+ 
+> O método `getCodigo` aparece em `PedidoEmPreparo` e em `PedidoAcompanhavel`. Em Java isso não é problema: quando uma classe implementa as duas, um único `getCodigo()` atende às duas interfaces.
+ 
+**4.** Uma interface que **combina** os dois papéis:
+ 
+```java
+public interface PedidoNoAtendimento extends PedidoAcompanhavel, PedidoCancelavel { }
+ 
+public class CentralDeAtendimento {
+    public void atenderReclamacao(PedidoNoAtendimento pedido) {
+        System.out.println("Pedido " + pedido.getCodigo() + ": " + pedido.getStatus());
+        if (pedido.getStatus().equals("EM PREPARO")) {
+            pedido.cancelar("Cliente desistiu");
+        }
+    }
+}
+```
+ 
+Só criar `PedidoNoAtendimento` **não basta**. Em Java, um `PedidoDelivery` só é um `PedidoNoAtendimento` se isso estiver declarado na hierarquia, mesmo que ele já tenha todos os métodos. Por isso, `Pedido` estende `PedidoNoAtendimento` (como na resposta 3). Sem isso, `atenderReclamacao(new PedidoDelivery(...))` dá **erro de compilação**.
+ 
+**5.** Não. A interface seria pequena, mas **sem coesão**: os dois métodos foram agrupados pelo que **não** são (não são do cliente final), e não por um papel em comum. Nenhum cliente usa os dois juntos: a cozinha voltaria a depender de `calcularRepasse`, e o financeiro, de `marcarComoPronto`. É o cuidado **falta de coesão** visto em aula: interfaces devem ser organizadas em torno de papéis ou capacidades, e não por exclusão.
+ 
 ---
 
 ### Questão 2 - Só quero consultar o estoque!
